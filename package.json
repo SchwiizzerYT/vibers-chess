@@ -1,0 +1,15 @@
+{
+  "name": "vibers-chess",
+  "version": "1.0.0",
+  "description": "Grandmaster Suite - Shaxmat va Shashka veb-platformasi AI Bot bilan",
+  "main": "index.html",
+  "scripts": {
+    "start": "npx serve -s . -l 10000"
+  },
+  "keywords": ["chess", "checkers", "ai-bot", "minimax", "javascript"],
+  "author": "SchwiizzerYT",
+  "license": "MIT",
+  "dependencies": {
+    "serve": "^14.2.4"
+  }
+}
