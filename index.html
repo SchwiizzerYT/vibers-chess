@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Grandmaster Suite - Shaxmat va Shashka Online</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-board-theme="emerald">
+
+  <!-- Navigatsiya paneli -->
+  <header class="navbar">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg viewBox="0 0 24 24">
+          <path d="M19 22H5V20H19V22M17.5 18H6.5L7.3 14H16.7L17.5 18M18 10C18 11.1 17.1 12 16 12C15.6 12 15.3 11.9 15 11.7L15 13H9V11.7C8.7 11.9 8.4 12 8 12C6.9 12 6 11.1 6 10C6 9.1 6.6 8.3 7.5 8.1V6.5C7.5 5.1 8.6 4 10 4H10.5C10.5 3.2 11.2 2.5 12 2.5C12.8 2.5 13.5 3.2 13.5 4H14C15.4 4 16.5 5.1 16.5 6.5V8.1C17.4 8.3 18 9.1 18 10Z"/>
+        </svg>
+      </div>
+      <span class="brand-title">Grandmaster Suite</span>
+    </div>
+
+    <!-- O'yinni tanlash (Shaxmat yoki Shashka) -->
+    <div class="game-switcher">
+      <button class="switch-btn active" id="btnModeChess">
+        <span>♟️</span> Shaxmat
+      </button>
+      <button class="switch-btn" id="btnModeCheckers">
+        <span>🔴</span> Shashka
+      </button>
+    </div>
+
+    <div class="nav-actions">
+      <!-- Tovushni yoqish/o'chirish -->
+      <button class="icon-btn" id="btnToggleSound" title="Tovushni yoqish/o'chirish">
+        <svg viewBox="0 0 24 24" id="soundIcon">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+        </svg>
+      </button>
+      <!-- Qoidalar / Yordam -->
+      <button class="icon-btn" id="btnHelp" title="O'yin qoidalari va qo'llanma">
+        <svg viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="10"></circle>
+          <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+          <line x1="12" y1="17" x2="12.01" y2="17"></line>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Asosiy maydon -->
+  <main class="main-container">
+    
+    <!-- O'yin maydoni -->
+    <div class="game-area">
+      
+      <!-- Tepada: Raqib / Bot paneli -->
+      <div class="player-strip" id="topPlayerStrip">
+        <div class="player-info">
+          <div class="avatar" id="topAvatar">🤖</div>
+          <div class="player-name-wrap">
+            <div class="player-name" id="topPlayerName">AI Bot <span style="font-size: 0.75rem; color: var(--accent-gold);">(O'rtacha)</span></div>
+            <div class="player-status" id="topPlayerStatus">Kutmoqda...</div>
+          </div>
+        </div>
+        <div class="captured-tray" id="topCapturedTray"></div>
+      </div>
+
+      <!-- Doska (Chess/Checkers Board) -->
+      <div class="board-wrapper">
+        <div class="board-container" id="board">
+          <!-- 64 ta katak JS orqali generatsiya qilinadi -->
+        </div>
+      </div>
+
+      <!-- Pastda: Siz (O'yinchi) paneli -->
+      <div class="player-strip" id="bottomPlayerStrip">
+        <div class="player-info">
+          <div class="avatar" id="bottomAvatar">👤</div>
+          <div class="player-name-wrap">
+            <div class="player-name" id="bottomPlayerName">Siz</div>
+            <div class="player-status" id="bottomPlayerStatus">Sizning navbatingiz</div>
+          </div>
+        </div>
+        <div class="captured-tray" id="bottomCapturedTray"></div>
+      </div>
+
+    </div>
+
+    <!-- Yon Panel: Sozlamalar va boshqaruv -->
+    <aside class="side-panel">
+      
+      <!-- Holat ko'rsatkichi -->
+      <div class="status-banner" id="statusBanner">
+        <div class="status-indicator" id="statusIndicator"></div>
+        <span id="statusText">Oqlarning navbati. O'yin boshlandi!</span>
+      </div>
+
+      <!-- O'yin sozlamalari -->
+      <div class="card">
+        <div class="card-title">
+          <span>⚙️</span> Sozlamalar
+        </div>
+        <div class="settings-grid">
+          
+          <div class="setting-item">
+            <label class="setting-label">Raqib turi</label>
+            <select class="select-custom" id="selectOpponent">
+              <option value="bot">AI Botga qarshi</option>
+              <option value="human">Do'st bilan (2 kishi)</option>
+            </select>
+          </div>
+
+          <div class="setting-item" id="difficultyGroup">
+            <label class="setting-label">Bot darajasi</label>
+            <select class="select-custom" id="selectDifficulty">
+              <option value="easy">Oson (Yangi boshlovchi)</option>
+              <option value="medium" selected>O'rtacha (Havaskor)</option>
+              <option value="hard">Qiyin (Grandmaster)</option>
+            </select>
+          </div>
+
+          <div class="setting-item" id="playerColorGroup">
+            <label class="setting-label">Sizning rangingiz</label>
+            <select class="select-custom" id="selectColor">
+              <option value="w" selected>Oqlar (Birinchi yurish)</option>
+              <option value="b">Qoralar</option>
+            </select>
+          </div>
+
+          <div class="setting-item">
+            <label class="setting-label">Taxta mavzusi</label>
+            <select class="select-custom" id="selectTheme">
+              <option value="emerald" selected>Zumrad (Emerald)</option>
+              <option value="wood">Klassik Yog'och (Walnut)</option>
+              <option value="blue">Moviy (Ocean Blue)</option>
+              <option value="dark">Tungi (Cyber Dark)</option>
+            </select>
+          </div>
+
+        </div>
+
+        <div class="actions-grid">
+          <button class="btn btn-primary" id="btnNewGame">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="23 4 23 10 17 10"></polyline>
+              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+            </svg>
+            Yangi o'yin
+          </button>
+          <button class="btn btn-secondary" id="btnUndo">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M3 7v6h6"></path>
+              <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"></path>
+            </svg>
+            Qaytarish
+          </button>
+          <button class="btn btn-warning" id="btnHint">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 18h6"></path>
+              <path d="M10 22h4"></path>
+              <path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.76.76 1.23 1.52 1.41 2.5h6.18z"></path>
+            </svg>
+            Maslahat (AI)
+          </button>
+          <button class="btn btn-secondary" id="btnFlipBoard">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M7 16V4m0 0L3 8m4-4l4 4m6 4v12m0 0l4-4m-4 4l-4-4"></path>
+            </svg>
+            Aylantirish
+          </button>
+        </div>
+      </div>
+
+      <!-- Harakatlar tarixi -->
+      <div class="card">
+        <div class="card-title">
+          <span>📜</span> Harakatlar tarixi
+        </div>
+        <div class="history-box" id="historyBox">
+          <table class="history-table">
+            <tbody id="historyBody">
+              <!-- Yurishlar tarixi shu yerga qo'shiladi -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </aside>
+
+  </main>
+
+  <!-- Modallar -->
+
+  <!-- Pawn Promotion Modal (Shaxmatda piyodani almashtirish) -->
+  <div class="modal-overlay" id="modalPromotion">
+    <div class="modal-card">
+      <div class="modal-title">Figurani tanlang</div>
+      <div class="modal-desc">Piyodangiz oxirgi qatorga yetib bordi. Qaysi figuraga aylantirmoqchisiz?</div>
+      <div class="promotion-choices" id="promoChoices">
+        <!-- Q, R, B, N tugmalari JS orqali joylanadi -->
+      </div>
+    </div>
+  </div>
+
+  <!-- O'yin yakuni (Game Over Modal) -->
+  <div class="modal-overlay" id="modalGameOver">
+    <div class="modal-card">
+      <div class="modal-icon" id="gameOverIcon">🏆</div>
+      <div class="modal-title" id="gameOverTitle">G'alaba!</div>
+      <div class="modal-desc" id="gameOverDesc">O'yin yakunlandi.</div>
+      <button class="btn btn-primary" id="btnPlayAgain" style="width: 100%; padding: 0.8rem;">
+        Yana o'ynash
+      </button>
+    </div>
+  </div>
+
+  <!-- Qoidalar va yordam modali -->
+  <div class="modal-overlay" id="modalHelp">
+    <div class="modal-card" style="max-width: 520px; text-align: left;">
+      <div class="modal-title" style="text-align: center;">Grandmaster Suite - Qoidalar</div>
+      <div class="modal-desc" style="max-height: 340px; overflow-y: auto; text-align: left; padding-right: 8px;">
+        <h4 style="color: #fff; margin-top: 10px;">♟️ Shaxmat qoidalari:</h4>
+        <p>• Oqlar birinchi yurish qiladi.</p>
+        <p>• Harakat qilish uchun o'z figurangizni bosing va ko'rsatilgan nuqtali katakka bosing.</p>
+        <p>• Rokirovka (shoh va rux o'rtasida), En Passant (piyodani o'tishda urish) va Promotion (piyodani farzinga aylantirish) to'liq ishlaydi.</p>
+        <p>• Shoh mot bo'lganda o'yin tugaydi.</p>
+        <br>
+        <h4 style="color: #fff;">🔴 Shashka qoidalari:</h4>
+        <p>• Faqat qora kataklarda diagonal bo'yicha harakatlaniladi.</p>
+        <p>• <b>Urish majburiydir!</b> Agar raqib toshini urish imkoniyati bo'lsa, urish shart.</p>
+        <p>• Oddiy tosh oldinga yuradi, lekin oldinga ham, <b>orqaga ham</b> urishi mumkin.</p>
+        <p>• Ketma-ket urish (ko'p bosqichli sakrash) imkoniyati mavjud.</p>
+        <p>• Oxirgi qatorga yetib borgan tosh <b>Dama (King)</b> ga aylanadi va barcha diagonallarda uzoq masofaga ucha oladi.</p>
+      </div>
+      <button class="btn btn-secondary" id="btnCloseHelp" style="width: 100%; margin-top: 1rem;">
+        Tushundim
+      </button>
+    </div>
+  </div>
+
+  <!-- Skriptlar -->
+  <script src="js/pieces.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/chess-engine.js"></script>
+  <script src="js/checkers-engine.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
