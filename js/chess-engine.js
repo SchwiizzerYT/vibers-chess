@@ -1,17 +1,54 @@
 /**
  * Grandmaster Suite - Professional Shaxmat Dvigateli & Super AI Bot
  * Imkoniyatlar:
+ * - Opening Book (Ochilishlar kitobi: e4, d4, c4 kabi klassik grossmeyster ochilishlari)
  * - To'liq shaxmat qoidalari (oddiy, urish, rokirovka, en passant, promotion, shox, mot, pat)
  * - Zobrist Hashing & Transposition Table
+ * - Anti-Repetition tizimi (Xodlarni takrorlamaslik, tebranmaslik)
  * - Quiescence Search (Taktik ko'rlikni yo'qotuvchi tinchlanish qidiruvi)
- * - MVV-LVA (Most Valuable Victim - Least Valuable Attacker) yurishlarni saralash
- * - Killer Move Heuristic & History Heuristic
- * - Iterative Deepening qidiruv tizimi
- * - Mukammal pozitsion baholash (PST, Mobility, King Safety, Pawn Structure, Bishop Pair)
- * - Real-vaqtli hisoblash statistikasi (Nodlar soni, NPS, Chuqurlik, Baho)
+ * - MVV-LVA (Most Valuable Victim - Least Valuable Attacker)
+ * - Killer Move & History Heuristic
+ * - Iterative Deepening
+ * - Haqiqiy real-vaqtli hisoblash statistikasi
  */
 
-// Zobrist Hashing uchun tasodifiy 32-bit butun sonlar
+// Klassik Ochilishlar Kitobi (Opening Book)
+const OPENING_BOOK = [
+  // 1. e4 ga javoblar (Qoralar)
+  {
+    moves: ['e2e4'],
+    responses: [
+      { from: { r: 1, c: 4 }, to: { r: 3, c: 4 }, pieceType: 'p' }, // 1... e5 (Klassik)
+      { from: { r: 1, c: 2 }, to: { r: 3, c: 2 }, pieceType: 'p' }, // 1... c5 (Sitsiliancha)
+      { from: { r: 1, c: 4 }, to: { r: 2, c: 4 }, pieceType: 'p' }  // 1... e6 (Fransuzcha)
+    ]
+  },
+  // 1. d4 ga javoblar
+  {
+    moves: ['d2d4'],
+    responses: [
+      { from: { r: 1, c: 3 }, to: { r: 3, c: 3 }, pieceType: 'p' }, // 1... d5
+      { from: { r: 0, c: 6 }, to: { r: 2, c: 5 }, pieceType: 'n' }  // 1... Nf6
+    ]
+  },
+  // 1. e4 e5 2. Nf3 ga javoblar
+  {
+    moves: ['e2e4', 'e7e5', 'g1f3'],
+    responses: [
+      { from: { r: 0, c: 1 }, to: { r: 2, c: 2 }, pieceType: 'n' }  // 2... Nc6
+    ]
+  },
+  // 1. d4 d5 2. c4 ga javoblar (Vezir gambiti)
+  {
+    moves: ['d2d4', 'd7d5', 'c2c4'],
+    responses: [
+      { from: { r: 1, c: 4 }, to: { r: 2, c: 4 }, pieceType: 'p' }, // 2... e6
+      { from: { r: 1, c: 2 }, to: { r: 2, c: 2 }, pieceType: 'p' }  // 2... c6
+    ]
+  }
+];
+
+// Zobrist Hashing
 const ZOBRIST = {
   pieces: Array(8).fill(0).map(() => Array(8).fill(0).map(() => ({}))),
   turn: Math.floor(Math.random() * 0xFFFFFFFF),
@@ -33,7 +70,6 @@ const ZOBRIST = {
   });
 });
 
-// Figuralarning asosiy qiymatlari (Centipawns)
 const PIECE_VALUES = {
   p: 100,
   n: 320,
@@ -43,7 +79,6 @@ const PIECE_VALUES = {
   k: 20000
 };
 
-// Piece-Square Tables (PST) - O'rta o'yin (Midgame)
 const PST_MG = {
   p: [
     [0,   0,   0,   0,   0,   0,   0,   0],
@@ -107,7 +142,6 @@ const PST_MG = {
   ]
 };
 
-// Endshpil uchun Shoh va Piyoda jadvali
 const PST_EG = {
   k: [
     [-50, -30, -30, -30, -30, -30, -30, -50],
@@ -133,8 +167,9 @@ const PST_EG = {
 
 class ChessEngine {
   constructor() {
-    this.tt = new Map(); // Transposition Table
+    this.tt = new Map();
     this.ttMaxSize = 250000;
+    this.positionCounts = new Map();
     this.killerMoves = Array(32).fill(null).map(() => [null, null]);
     this.historyHeuristic = Array(64).fill(0).map(() => Array(64).fill(0));
     this.stats = { nodes: 0, qnodes: 0, startTime: 0, nps: 0, depth: 0, eval: 0 };
@@ -148,15 +183,17 @@ class ChessEngine {
       w: { k: true, q: true },
       b: { k: true, q: true }
     };
-    this.enPassant = null; // { r, c }
+    this.enPassant = null;
     this.halfMoves = 0;
     this.fullMoves = 1;
     this.history = [];
     this.capturedPieces = { w: [], b: [] };
     this.zobristHash = 0;
+    this.positionCounts.clear();
 
     this.setupInitialPosition();
     this.computeInitialHash();
+    this.positionCounts.set(this.zobristHash, 1);
     this.killerMoves = Array(32).fill(null).map(() => [null, null]);
     this.historyHeuristic = Array(64).fill(0).map(() => Array(64).fill(0));
   }
@@ -207,7 +244,6 @@ class ChessEngine {
   }
 
   isSquareAttacked(r, c, byColor) {
-    // 1. Piyoda zarbasi
     const pawnDir = byColor === 'w' ? 1 : -1;
     const pawnCols = [c - 1, c + 1];
     for (let pc of pawnCols) {
@@ -218,7 +254,6 @@ class ChessEngine {
       }
     }
 
-    // 2. Ot zarbasi
     const knightMoves = [
       [-2, -1], [-2, 1], [-1, -2], [-1, 2],
       [1, -2], [1, 2], [2, -1], [2, 1]
@@ -231,7 +266,6 @@ class ChessEngine {
       }
     }
 
-    // 3. Shoh zarbasi
     for (let dr = -1; dr <= 1; dr++) {
       for (let dc = -1; dc <= 1; dc++) {
         if (dr === 0 && dc === 0) continue;
@@ -243,7 +277,6 @@ class ChessEngine {
       }
     }
 
-    // 4. To'g'ri chiziqlar (Rux & Farzin)
     const straightDirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
     for (let [dr, dc] of straightDirs) {
       let currR = r + dr, currC = c + dc;
@@ -258,7 +291,6 @@ class ChessEngine {
       }
     }
 
-    // 5. Diagonallar (Fil & Farzin)
     const diagDirs = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
     for (let [dr, dc] of diagDirs) {
       let currR = r + dr, currC = c + dc;
@@ -283,7 +315,6 @@ class ChessEngine {
     return this.isSquareAttacked(kingPos.r, kingPos.c, opponent);
   }
 
-  // Barcha harakatlar (psevdo-legal)
   generatePseudoMoves(color = this.turn, capturesOnly = false) {
     const moves = [];
     for (let r = 0; r < 8; r++) {
@@ -324,7 +355,6 @@ class ChessEngine {
     const startRow = color === 'w' ? 6 : 1;
     const promoRow = color === 'w' ? 0 : 7;
 
-    // 1 qadam oldinga (faqat capturesOnly bo'lmasa yoki promo bo'lsa)
     const nextR = r + dir;
     if (this.isValidSquare(nextR, c) && !this.board[nextR][c]) {
       if (nextR === promoRow) {
@@ -340,7 +370,6 @@ class ChessEngine {
       }
     }
 
-    // Urishlar
     const attackCols = [c - 1, c + 1];
     for (let ac of attackCols) {
       if (this.isValidSquare(nextR, ac)) {
@@ -423,14 +452,14 @@ class ChessEngine {
         if (this.castling[color].k) {
           if (!this.board[r][5] && !this.board[r][6]) {
             if (!this.isSquareAttacked(r, 5, opponent) && !this.isSquareAttacked(r, 6, opponent)) {
-              moves.push({ from: { r, c }, to: { r: nr = r, c: 6 }, isCastle: 'k', pieceType: 'k' });
+              moves.push({ from: { r, c }, to: { r: r, c: 6 }, isCastle: 'k', pieceType: 'k' });
             }
           }
         }
         if (this.castling[color].q) {
           if (!this.board[r][1] && !this.board[r][2] && !this.board[r][3]) {
             if (!this.isSquareAttacked(r, 2, opponent) && !this.isSquareAttacked(r, 3, opponent)) {
-              moves.push({ from: { r, c }, to: { r: nr = r, c: 2 }, isCastle: 'q', pieceType: 'k' });
+              moves.push({ from: { r, c }, to: { r: r, c: 2 }, isCastle: 'q', pieceType: 'k' });
             }
           }
         }
@@ -458,7 +487,6 @@ class ChessEngine {
     return this.getLegalMoves(this.turn, false).filter(m => m.from.r === r && m.from.c === c);
   }
 
-  // Harakatni qo'llash (Zobrist hash yangilanadi)
   applyMove(move) {
     const piece = this.board[move.from.r][move.from.c];
     const target = this.board[move.to.r][move.to.c];
@@ -478,18 +506,15 @@ class ChessEngine {
       oldHash: this.zobristHash
     };
 
-    // Zobristdan eski pozitsiyani olib tashlash
     this.zobristHash ^= ZOBRIST.pieces[move.from.r][move.from.c][piece.color + piece.type];
     if (target) {
       this.zobristHash ^= ZOBRIST.pieces[move.to.r][move.to.c][target.color + target.type];
     }
 
-    // Doskaga ko'chirish
     this.board[move.to.r][move.to.c] = piece;
     this.board[move.from.r][move.from.c] = null;
     this.zobristHash ^= ZOBRIST.pieces[move.to.r][move.to.c][piece.color + piece.type];
 
-    // En Passant
     if (move.isEnPassant) {
       const capRow = move.from.r;
       undoData.enPassantCaptured = { ...this.board[capRow][move.to.c] };
@@ -498,14 +523,12 @@ class ChessEngine {
       this.board[capRow][move.to.c] = null;
     }
 
-    // Promotion
     if (move.promotion) {
       this.zobristHash ^= ZOBRIST.pieces[move.to.r][move.to.c][piece.color + piece.type];
       this.board[move.to.r][move.to.c] = { type: move.promotion, color: piece.color };
       this.zobristHash ^= ZOBRIST.pieces[move.to.r][move.to.c][piece.color + move.promotion];
     }
 
-    // Rokirovka
     if (move.isCastle) {
       const row = move.from.r;
       if (move.isCastle === 'k') {
@@ -523,7 +546,6 @@ class ChessEngine {
       }
     }
 
-    // Eski enPassantni hasdan o'chirish
     if (this.enPassant) {
       this.zobristHash ^= ZOBRIST.enPassant[this.enPassant.c];
     }
@@ -536,7 +558,6 @@ class ChessEngine {
       this.enPassant = null;
     }
 
-    // Rokirovka huquqlari
     if (piece.type === 'k') {
       if (this.castling[piece.color].k) this.zobristHash ^= ZOBRIST.castling[piece.color].k;
       if (this.castling[piece.color].q) this.zobristHash ^= ZOBRIST.castling[piece.color].q;
@@ -603,6 +624,7 @@ class ChessEngine {
   makeMove(move) {
     const undoData = this.applyMove(move);
     this.history.push(undoData);
+    this.positionCounts.set(this.zobristHash, (this.positionCounts.get(this.zobristHash) || 0) + 1);
 
     if (undoData.captured) {
       this.capturedPieces[undoData.captured.color].push(undoData.captured.type);
@@ -615,6 +637,14 @@ class ChessEngine {
 
   undo() {
     if (this.history.length === 0) return null;
+
+    const currentCount = this.positionCounts.get(this.zobristHash) || 0;
+    if (currentCount <= 1) {
+      this.positionCounts.delete(this.zobristHash);
+    } else {
+      this.positionCounts.set(this.zobristHash, currentCount - 1);
+    }
+
     const last = this.history.pop();
     this.revertMove(last);
 
@@ -655,6 +685,10 @@ class ChessEngine {
       return { status: 'draw', winner: null, message: 'Durang - 50 yurish qoidasi!' };
     }
 
+    if ((this.positionCounts.get(this.zobristHash) || 0) >= 3) {
+      return { status: 'draw', winner: null, message: 'Durang - 3 marta pozitsiya takrorlandi!' };
+    }
+
     if (inCheck) {
       return { status: 'check', inCheckColor: this.turn, message: 'Shox!' };
     }
@@ -689,11 +723,29 @@ class ChessEngine {
     return res;
   }
 
-  /* ====================================================
-   * SUPER EVALUATOR & MVV-LVA & QUIESCENCE & MINIMAX
-   * ==================================================== */
+  // Harakat koordinatasini 'e2e4' satriga o'girish
+  moveToUCI(move) {
+    const cols = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+    return `${cols[move.from.c]}${8 - move.from.r}${cols[move.to.c]}${8 - move.to.r}`;
+  }
 
-  // Bosqich (Endgame weight: 0 - ochilish/o'rta o'yin, 1 - toza endshpil)
+  // Ochilish kitobidan tekshirish
+  checkOpeningBook() {
+    if (this.history.length > 3) return null;
+
+    const currentUCIHistory = this.history.map(h => this.moveToUCI(h.move));
+    for (let entry of OPENING_BOOK) {
+      if (entry.moves.length === currentUCIHistory.length) {
+        const matches = entry.moves.every((m, idx) => m === currentUCIHistory[idx]);
+        if (matches && entry.responses && entry.responses.length > 0) {
+          const choice = entry.responses[Math.floor(Math.random() * entry.responses.length)];
+          return choice;
+        }
+      }
+    }
+    return null;
+  }
+
   getGamePhase() {
     let nonPawnMaterial = 0;
     for (let r = 0; r < 8; r++) {
@@ -704,9 +756,7 @@ class ChessEngine {
         }
       }
     }
-    // 2*(N+B+R)+Q har ikki tomonda jami ~6600. Agar < 2000 bo'lsa endshpil
-    const phase = (6600 - Math.min(6600, nonPawnMaterial)) / 6600;
-    return phase; // 0.0 (Midgame) dan 1.0 (Endgame) gacha
+    return (6600 - Math.min(6600, nonPawnMaterial)) / 6600;
   }
 
   evaluateBoard() {
@@ -726,9 +776,7 @@ class ChessEngine {
         const isWhite = p.color === 'w';
         const pstRow = isWhite ? r : 7 - r;
 
-        // Midgame PST
         const mgPst = PST_MG[p.type] ? PST_MG[p.type][pstRow][c] : 0;
-        // Endgame PST
         const egPst = (PST_EG[p.type] ? PST_EG[p.type][pstRow][c] : mgPst);
 
         const currentMg = val + mgPst;
@@ -748,48 +796,52 @@ class ChessEngine {
       }
     }
 
-    // Fil juftligi bonusi (+35 centipawn)
     if (whiteBishops >= 2) { mgScore += 35; egScore += 45; }
     if (blackBishops >= 2) { mgScore -= 35; egScore -= 45; }
 
-    // Piyoda tuzilishi (Pawn Structure: Qo'shaloq piyodalar jarimasi)
     for (let c = 0; c < 8; c++) {
       if (whitePawnsByCol[c] > 1) { mgScore -= (whitePawnsByCol[c] - 1) * 20; egScore -= (whitePawnsByCol[c] - 1) * 25; }
-      if (blackPawnsByCol[c] > 1) { mgScore += (blackPawnsByCol[c] - 1) * 20; egScore += (blackPawnsByCol[c] - 1) * 25; }
+      if (blackPawnsByCol[c] > 1) { mgScore += (blackPawnsByCol[c] - 1) * 20; egScore -= (blackPawnsByCol[c] - 1) * 25; }
     }
 
     const phase = this.getGamePhase();
-    const finalScore = Math.round(mgScore * (1 - phase) + egScore * phase);
+    let finalScore = Math.round(mgScore * (1 - phase) + egScore * phase);
+
+    const seenCount = this.positionCounts.get(this.zobristHash) || 0;
+    if (seenCount >= 1) {
+      const penalty = seenCount * 220;
+      if (this.turn === 'w') finalScore -= penalty;
+      else finalScore += penalty;
+    }
 
     return finalScore;
   }
 
-  // MVV-LVA (Most Valuable Victim - Least Valuable Attacker)
-  scoreMove(move, depth, hashMove) {
-    // 1. Transposition table (Hash move) - eng birinchi!
+  scoreMove(move, depth, hashMove, prevMove) {
     if (hashMove && move.from.r === hashMove.from.r && move.from.c === hashMove.from.c &&
         move.to.r === hashMove.to.r && move.to.c === hashMove.to.c) {
       return 1000000;
     }
 
-    // 2. Promotion
     if (move.promotion) {
       return 900000 + (PIECE_VALUES[move.promotion] || 0);
     }
 
-    // 3. Urishlar (MVV-LVA)
     if (move.capture) {
       const victimVal = PIECE_VALUES[move.capture] || 100;
       const attackerVal = PIECE_VALUES[move.pieceType] || 100;
       return 800000 + victimVal * 10 - attackerVal;
     }
 
-    // 4. Killer Moves (shu chuqurlikda beta cut-off qilgan sokin yurishlar)
+    if (prevMove && move.from.r === prevMove.to.r && move.from.c === prevMove.to.c &&
+        move.to.r === prevMove.from.r && move.to.c === prevMove.from.c) {
+      return -50000;
+    }
+
     const killers = this.killerMoves[depth] || [];
     if (killers[0] && this.isSameMove(move, killers[0])) return 700000;
     if (killers[1] && this.isSameMove(move, killers[1])) return 600000;
 
-    // 5. History Heuristic
     const fromIdx = move.from.r * 8 + move.from.c;
     const toIdx = move.to.r * 8 + move.to.c;
     return this.historyHeuristic[fromIdx][toIdx] || 0;
@@ -800,11 +852,10 @@ class ChessEngine {
            m1.to.r === m2.to.r && m1.to.c === m2.to.c;
   }
 
-  orderMoves(moves, depth, hashMove) {
-    return moves.sort((a, b) => this.scoreMove(b, depth, hashMove) - this.scoreMove(a, depth, hashMove));
+  orderMoves(moves, depth, hashMove, prevMove) {
+    return moves.sort((a, b) => this.scoreMove(b, depth, hashMove, prevMove) - this.scoreMove(a, depth, hashMove, prevMove));
   }
 
-  // Quiescence Search (Tinchlanish qidiruvi)
   quiescence(alpha, beta, isMaximizing, qDepth = 0) {
     this.stats.qnodes++;
     this.stats.nodes++;
@@ -819,19 +870,17 @@ class ChessEngine {
       if (standPat < beta) beta = standPat;
     }
 
-    // Tinchlanish qidiruvida chuqurlik chegarasi (maksimal 6-8 taktik yarim yurish)
     if (qDepth >= 6) return standPat;
 
     const color = isMaximizing ? 'w' : 'b';
-    const captures = this.getLegalMoves(color, true); // faqat urishlar
+    const captures = this.getLegalMoves(color, true);
 
     if (captures.length === 0) return standPat;
 
-    this.orderMoves(captures, 0, null);
+    this.orderMoves(captures, 0, null, null);
 
     if (isMaximizing) {
       for (let move of captures) {
-        // Delta Pruning: agar raqibning eng katta figurasini yutsa ham baribir alpha-dan ancha past bo'lsa
         if (standPat + PIECE_VALUES[move.capture || 'p'] + 200 < alpha) continue;
 
         const undoData = this.applyMove(move);
@@ -857,11 +906,13 @@ class ChessEngine {
     }
   }
 
-  // Asosiy Negamax / Minimax Alpha-Beta Algoritmi
   minimax(depth, alpha, beta, isMaximizing, ply = 0) {
     this.stats.nodes++;
 
-    // Transposition Table qidirish
+    if (ply > 0 && (this.positionCounts.get(this.zobristHash) || 0) >= 1) {
+      return { score: isMaximizing ? -250 : 250 };
+    }
+
     const ttEntry = this.tt.get(this.zobristHash);
     let hashMove = null;
     if (ttEntry && ttEntry.depth >= depth) {
@@ -872,7 +923,6 @@ class ChessEngine {
       if (alpha >= beta) return { score: ttEntry.score, move: hashMove };
     }
 
-    // Agar chuqurlik tugasa -> Quiescence Search
     if (depth <= 0) {
       const qScore = this.quiescence(alpha, beta, isMaximizing, 0);
       return { score: qScore };
@@ -883,17 +933,16 @@ class ChessEngine {
 
     if (moves.length === 0) {
       if (this.isCheck(color)) {
-        // Mot holati (ply qanchalik kam bo'lsa, tezroq mot qilish yaxshi)
         return { score: isMaximizing ? (-99999 + ply) : (99999 - ply) };
       }
-      return { score: 0 }; // Pat (durang)
+      return { score: 0 };
     }
 
-    this.orderMoves(moves, ply, hashMove);
+    const prevMove = this.history.length > 0 ? this.history[this.history.length - 1].move : null;
+    this.orderMoves(moves, ply, hashMove, prevMove);
 
     let bestMove = moves[0];
     let originalAlpha = alpha;
-    let originalBeta = beta;
 
     if (isMaximizing) {
       let maxEval = -Infinity;
@@ -906,12 +955,9 @@ class ChessEngine {
           maxEval = evaluation;
           bestMove = move;
         }
-        if (evaluation > alpha) {
-          alpha = evaluation;
-        }
+        if (evaluation > alpha) alpha = evaluation;
 
         if (beta <= alpha) {
-          // Beta cut-off: Killer Move va History saqlash
           if (!move.capture) {
             this.killerMoves[ply] = [move, this.killerMoves[ply][0]];
             const fromIdx = move.from.r * 8 + move.from.c;
@@ -922,7 +968,6 @@ class ChessEngine {
         }
       }
 
-      // Transposition table saqlash
       if (this.tt.size < this.ttMaxSize) {
         let flag = 'EXACT';
         if (maxEval <= originalAlpha) flag = 'UPPER';
@@ -942,9 +987,7 @@ class ChessEngine {
           minEval = evaluation;
           bestMove = move;
         }
-        if (evaluation < beta) {
-          beta = evaluation;
-        }
+        if (evaluation < beta) beta = evaluation;
 
         if (beta <= alpha) {
           if (!move.capture) {
@@ -960,7 +1003,7 @@ class ChessEngine {
       if (this.tt.size < this.ttMaxSize) {
         let flag = 'EXACT';
         if (minEval <= alpha) flag = 'UPPER';
-        else if (minEval >= originalBeta) flag = 'LOWER';
+        else if (minEval >= beta) flag = 'LOWER';
         this.tt.set(this.zobristHash, { depth, score: minEval, flag, bestMove });
       }
 
@@ -968,13 +1011,30 @@ class ChessEngine {
     }
   }
 
-  // Iterative Deepening orqali eng kuchli yurishni topish
   getBestMove(difficulty = 'grandmaster', maxTimeMs = 2500) {
     this.stats = { nodes: 0, qnodes: 0, startTime: performance.now(), nps: 0, depth: 0, eval: 0 };
     const legalMoves = this.getLegalMoves(this.turn, false);
     if (legalMoves.length === 0) return null;
 
-    // 1. Oson (Easy): Yangi boshlovchi
+    // 1. Ochilish kitobini tekshirish (1-2 yurishda tezkor va to'g'ri o'ynash)
+    const bookMove = this.checkOpeningBook();
+    if (bookMove) {
+      const validBookMove = legalMoves.find(m => m.from.r === bookMove.from.r && m.from.c === bookMove.from.c &&
+                                                 m.to.r === bookMove.to.r && m.to.c === bookMove.to.c);
+      if (validBookMove) {
+        this.stats.nodes = 1;
+        this.stats.depth = 1;
+        this.stats.eval = '0.00';
+        this.stats.nps = 1000;
+        return validBookMove;
+      }
+    }
+
+    let myLastMove = null;
+    if (this.history.length >= 2) {
+      myLastMove = this.history[this.history.length - 2].move;
+    }
+
     if (difficulty === 'easy') {
       if (Math.random() < 0.65) {
         const captures = legalMoves.filter(m => m.capture);
@@ -984,22 +1044,20 @@ class ChessEngine {
       return this.minimax(2, -Infinity, Infinity, this.turn === 'w').move;
     }
 
-    // 2. O'rtacha (Medium): Havaskor (Depth 3 + Quiescence)
     if (difficulty === 'medium') {
       const res = this.minimax(3, -Infinity, Infinity, this.turn === 'w');
       this.finishStats(3, res.score);
-      return res.move || legalMoves[0];
+      return this.filterRepetitiveMove(res.move, legalMoves, myLastMove);
     }
 
-    // 3. Qiyin (Hard): Usta (Depth 4 + Quiescence)
     if (difficulty === 'hard') {
       const res = this.minimax(4, -Infinity, Infinity, this.turn === 'w');
       this.finishStats(4, res.score);
-      return res.move || legalMoves[0];
+      return this.filterRepetitiveMove(res.move, legalMoves, myLastMove);
     }
 
-    // 4. GRANDMASTER (Eng kuchli AI - Iterative Deepening chuqurlik 5-7 + Quiescence = 12+ yarim yurish!)
-    const targetMaxDepth = 6;
+    // GRANDMASTER (Depth 5-6 + Quiescence)
+    const targetMaxDepth = 5;
     let bestMove = legalMoves[0];
     let bestScore = 0;
     const isMaximizing = this.turn === 'w';
@@ -1014,13 +1072,41 @@ class ChessEngine {
       }
 
       const elapsed = performance.now() - this.stats.startTime;
-      if (elapsed > maxTimeMs && d >= 4) {
-        break; // vaqt chegarasi yetganda eng yaxshisini qaytarish
-      }
+      if (elapsed > maxTimeMs && d >= 3) break;
     }
 
     this.finishStats(this.stats.depth, bestScore);
-    return bestMove;
+    return this.filterRepetitiveMove(bestMove, legalMoves, myLastMove);
+  }
+
+  filterRepetitiveMove(chosenMove, legalMoves, myLastMove) {
+    if (!chosenMove || !myLastMove || legalMoves.length <= 1) return chosenMove;
+
+    const isImmediateBack = (
+      chosenMove.from.r === myLastMove.to.r &&
+      chosenMove.from.c === myLastMove.to.c &&
+      chosenMove.to.r === myLastMove.from.r &&
+      chosenMove.to.c === myLastMove.from.c
+    );
+
+    if (isImmediateBack && !chosenMove.capture) {
+      const alternatives = legalMoves.filter(m => !(
+        m.from.r === myLastMove.to.r && m.from.c === myLastMove.to.c &&
+        m.to.r === myLastMove.from.r && m.to.c === myLastMove.from.c
+      ));
+
+      if (alternatives.length > 0) {
+        for (let alt of alternatives) {
+          const undoData = this.applyMove(alt);
+          const isSeen = (this.positionCounts.get(this.zobristHash) || 0) > 0;
+          this.revertMove(undoData);
+          if (!isSeen) return alt;
+        }
+        return alternatives[0];
+      }
+    }
+
+    return chosenMove;
   }
 
   finishStats(depth, evalScore) {

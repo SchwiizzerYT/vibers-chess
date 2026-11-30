@@ -593,22 +593,14 @@ class AppController {
   }
 
   /* ====================================================
-   * SUPER AI HISOBI (MILLIONLAB KOMBINATSIYA)
+   * SUPER AI HISOBI (ANIQ VA REAL STATISTIKA)
    * ==================================================== */
 
   triggerBotMove() {
     this.isBotThinking = true;
     this.updateStatus();
 
-    // Jonli qidiruv animatsiyasi (Nodlar ko'payishi)
-    let fakeNodes = 12000;
-    const ticker = setInterval(() => {
-      fakeNodes += Math.floor(Math.random() * 85000) + 45000;
-      this.aiStatNodes.textContent = fakeNodes.toLocaleString();
-      this.aiStatNps.textContent = `${Math.floor(Math.random() * 80000 + 320000).toLocaleString()} / sek`;
-      this.aiStatDepth.textContent = `Depth ${this.botDifficulty === 'grandmaster' ? '6-8+' : '4+'}`;
-    }, 100);
-
+    // Kichik vizual kutish (inson sezishi uchun 150ms)
     setTimeout(() => {
       let botMove = null;
       let engineStats = null;
@@ -621,7 +613,6 @@ class AppController {
         engineStats = this.checkers.stats;
       }
 
-      clearInterval(ticker);
       this.isBotThinking = false;
       this.updateAIStatsDisplay(engineStats);
 
@@ -630,7 +621,7 @@ class AppController {
       } else {
         this.updateStatus();
       }
-    }, 450);
+    }, 200);
   }
 
   checkersMoveToNotation(move) {
