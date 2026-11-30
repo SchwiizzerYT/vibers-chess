@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Grandmaster Suite - Shaxmat va Shashka Online</title>
+  <title>Grandmaster Suite - Shaxmat va Shashka Online (Super AI & Timer)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body data-board-theme="emerald">
@@ -62,11 +62,14 @@
         <div class="player-info">
           <div class="avatar" id="topAvatar">🤖</div>
           <div class="player-name-wrap">
-            <div class="player-name" id="topPlayerName">AI Bot <span style="font-size: 0.75rem; color: var(--accent-gold);">(O'rtacha)</span></div>
+            <div class="player-name" id="topPlayerName">AI Bot <span class="badge-difficulty" id="topBadge">🔥 Grandmaster</span></div>
             <div class="player-status" id="topPlayerStatus">Kutmoqda...</div>
           </div>
         </div>
-        <div class="captured-tray" id="topCapturedTray"></div>
+        <div class="player-right-group">
+          <div class="captured-tray" id="topCapturedTray"></div>
+          <div class="clock-display" id="topTimer">05:00</div>
+        </div>
       </div>
 
       <!-- Doska (Chess/Checkers Board) -->
@@ -85,18 +88,46 @@
             <div class="player-status" id="bottomPlayerStatus">Sizning navbatingiz</div>
           </div>
         </div>
-        <div class="captured-tray" id="bottomCapturedTray"></div>
+        <div class="player-right-group">
+          <div class="captured-tray" id="bottomCapturedTray"></div>
+          <div class="clock-display" id="bottomTimer">05:00</div>
+        </div>
       </div>
 
     </div>
 
-    <!-- Yon Panel: Sozlamalar va boshqaruv -->
+    <!-- Yon Panel: Sozlamalar, AI Analitika va Boshqaruv -->
     <aside class="side-panel">
       
       <!-- Holat ko'rsatkichi -->
       <div class="status-banner" id="statusBanner">
         <div class="status-indicator" id="statusIndicator"></div>
         <span id="statusText">Oqlarning navbati. O'yin boshlandi!</span>
+      </div>
+
+      <!-- AI Real-Time Analitika Paneli -->
+      <div class="card ai-stats-card" id="aiStatsCard">
+        <div class="card-title">
+          <span>⚡</span> AI Tahlil Markazi (Super AI)
+        </div>
+        <div class="ai-stats-grid">
+          <div class="stat-pill">
+            <span class="stat-label">Tekshirilgan kombinatsiyalar</span>
+            <span class="stat-val highlight" id="aiStatNodes">0</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">Qidiruv tezligi</span>
+            <span class="stat-val" id="aiStatNps">0 nps</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">Tahlil chuqurligi</span>
+            <span class="stat-val" id="aiStatDepth">Depth 0</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">Pozitsiya bahosi</span>
+            <span class="stat-val" id="aiStatEval">0.00</span>
+          </div>
+        </div>
       </div>
 
       <!-- O'yin sozlamalari -->
@@ -109,17 +140,30 @@
           <div class="setting-item">
             <label class="setting-label">Raqib turi</label>
             <select class="select-custom" id="selectOpponent">
-              <option value="bot">AI Botga qarshi</option>
+              <option value="bot" selected>AI Botga qarshi</option>
               <option value="human">Do'st bilan (2 kishi)</option>
             </select>
           </div>
 
           <div class="setting-item" id="difficultyGroup">
-            <label class="setting-label">Bot darajasi</label>
+            <label class="setting-label">Bot kuchi</label>
             <select class="select-custom" id="selectDifficulty">
-              <option value="easy">Oson (Yangi boshlovchi)</option>
-              <option value="medium" selected>O'rtacha (Havaskor)</option>
-              <option value="hard">Qiyin (Grandmaster)</option>
+              <option value="grandmaster" selected>🔥 Grandmaster (Yengib bo'lmas AI)</option>
+              <option value="hard">⚡ Qiyin (Usta o'yinchi)</option>
+              <option value="medium">🎯 O'rtacha (Klub o'yinchisi)</option>
+              <option value="easy">🌱 Oson (Yangi boshlovchi)</option>
+            </select>
+          </div>
+
+          <div class="setting-item" id="timerGroup">
+            <label class="setting-label">Vaqt nazorati (Timer)</label>
+            <select class="select-custom" id="selectTimer">
+              <option value="300" selected>⚡ 5 daqiqa (Blitz)</option>
+              <option value="180">⚡ 3 daqiqa (Blitz)</option>
+              <option value="60">🚀 1 daqiqa (Bullet)</option>
+              <option value="600">⏳ 10 daqiqa (Rapid)</option>
+              <option value="900">⏳ 15 daqiqa (Klassik)</option>
+              <option value="0">♾️ Cheksiz (Vaqtsiz)</option>
             </select>
           </div>
 
@@ -183,7 +227,6 @@
         <div class="history-box" id="historyBox">
           <table class="history-table">
             <tbody id="historyBody">
-              <!-- Yurishlar tarixi shu yerga qo'shiladi -->
             </tbody>
           </table>
         </div>
@@ -195,14 +238,12 @@
 
   <!-- Modallar -->
 
-  <!-- Pawn Promotion Modal (Shaxmatda piyodani almashtirish) -->
+  <!-- Pawn Promotion Modal -->
   <div class="modal-overlay" id="modalPromotion">
     <div class="modal-card">
       <div class="modal-title">Figurani tanlang</div>
       <div class="modal-desc">Piyodangiz oxirgi qatorga yetib bordi. Qaysi figuraga aylantirmoqchisiz?</div>
-      <div class="promotion-choices" id="promoChoices">
-        <!-- Q, R, B, N tugmalari JS orqali joylanadi -->
-      </div>
+      <div class="promotion-choices" id="promoChoices"></div>
     </div>
   </div>
 
@@ -221,20 +262,18 @@
   <!-- Qoidalar va yordam modali -->
   <div class="modal-overlay" id="modalHelp">
     <div class="modal-card" style="max-width: 520px; text-align: left;">
-      <div class="modal-title" style="text-align: center;">Grandmaster Suite - Qoidalar</div>
+      <div class="modal-title" style="text-align: center;">Grandmaster Suite - Qo'llanma</div>
       <div class="modal-desc" style="max-height: 340px; overflow-y: auto; text-align: left; padding-right: 8px;">
-        <h4 style="color: #fff; margin-top: 10px;">♟️ Shaxmat qoidalari:</h4>
-        <p>• Oqlar birinchi yurish qiladi.</p>
-        <p>• Harakat qilish uchun o'z figurangizni bosing va ko'rsatilgan nuqtali katakka bosing.</p>
-        <p>• Rokirovka (shoh va rux o'rtasida), En Passant (piyodani o'tishda urish) va Promotion (piyodani farzinga aylantirish) to'liq ishlaydi.</p>
-        <p>• Shoh mot bo'lganda o'yin tugaydi.</p>
+        <h4 style="color: #fff; margin-top: 10px;">♟️ Shaxmat & AI:</h4>
+        <p>• <b>Super AI Bot:</b> Minimax + Zobrist Transposition Table + Quiescence qidiruvi bilan sekundiga yuz minglab kombinatsiyalarni hisoblaydi.</p>
+        <p>• <b>Vaqt nazorati (Taymer):</b> Vaqt tugaganda avtomatik mag'lubiyat hisoblanadi.</p>
+        <p>• Rokirovka, En Passant va Pawn Promotion to'liq ishlaydi.</p>
         <br>
-        <h4 style="color: #fff;">🔴 Shashka qoidalari:</h4>
-        <p>• Faqat qora kataklarda diagonal bo'yicha harakatlaniladi.</p>
-        <p>• <b>Urish majburiydir!</b> Agar raqib toshini urish imkoniyati bo'lsa, urish shart.</p>
-        <p>• Oddiy tosh oldinga yuradi, lekin oldinga ham, <b>orqaga ham</b> urishi mumkin.</p>
-        <p>• Ketma-ket urish (ko'p bosqichli sakrash) imkoniyati mavjud.</p>
-        <p>• Oxirgi qatorga yetib borgan tosh <b>Dama (King)</b> ga aylanadi va barcha diagonallarda uzoq masofaga ucha oladi.</p>
+        <h4 style="color: #fff;">🔴 Shashka:</h4>
+        <p>• Faqat qora kataklarda diagonal harakatlaniladi.</p>
+        <p>• <b>Urish majburiydir!</b> Ko'p bosqichli sakrash zanjiri mavjud.</p>
+        <p>• Oddiy tosh oldinga ham, <b>orqaga ham</b> urishi mumkin.</p>
+        <p>• Dama barcha yo'nalishlarda uzoq masofaga ucha oladi.</p>
       </div>
       <button class="btn btn-secondary" id="btnCloseHelp" style="width: 100%; margin-top: 1rem;">
         Tushundim
